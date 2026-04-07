@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Alphanam ... FAB Schedule Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:        #06080f;
+  --surface:   #0c1220;
+  --surface2:  #111a2e;
+  --border:    #1e2d4a;
+  --border-lt: #2a3f62;
+
+  --cyan:      #00d4ff;
+  --cyan-dk:   #0099cc;
+  --cyan-glow: rgba(0,212,255,.18);
+
+  --amber:     #ffaa00;
+  --amber-dk:  #cc8800;
+  --amber-glow:rgba(255,170,0,.18);
+
+  --green:     #00ff88;
+  --green-glow:rgba(0,255,136,.15);
+
+  --red:       #ff4466;
+  --red-glow:  rgba(255,68,102,.15);
+
+  --text:      #c8d8f0;
+  --muted:     #4a6080;
+  --dim:       #2a3a55;
+}
+
+html,body{width:100%;min-height:100%;background:var(--bg);color:var(--text);font-family:'Noto Sans KR',sans-serif;overflow-x:hidden}
+
+/* ── BACKGROUND ── */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 70% 50% at 15% 10%, rgba(0,212,255,.04), transparent),
+    radial-gradient(ellipse 50% 70% at 85% 90%, rgba(255,170,0,.04), transparent),
+    linear-gradient(rgba(30,45,74,.25) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30,45,74,.25) 1px, transparent 1px);
+  background-size:auto,auto,48px 48px,48px 48px;
+  pointer-events:none
+}
+
+/* ── SCANLINES ── */
+body::after{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:repeating-linear-gradient(to bottom,transparent,transparent 2px,rgba(0,0,0,.12) 2px,rgba(0,0,0,.12) 3px);
+  pointer-events:none
+}
+
+.page{
+  position:relative;z-index:1;
+  max-width:1320px;margin:0 auto;
+  padding:28px 28px 48px;
+  display:flex;flex-direction:column;gap:24px
+}
+
+/* ── HEADER ── */
+header{
+  display:grid;grid-template-columns:1fr auto;align-items:center;
+  border-bottom:1px solid var(--border);padding-bottom:20px;gap:16px
+}
+
+.hd-left{display:flex;flex-direction:column;gap:4px}
+.hd-tag{
+  font-family:'Orbitron',monospace;font-size:.62rem;
+  letter-spacing:.4em;text-transform:uppercase;color:var(--muted)
+}
+.hd-title{
+  font-family:'Orbitron',monospace;
+  font-size:clamp(1.1rem,2.5vw,1.8rem);
+  font-weight:700;color:var(--cyan);
+  text-shadow:0 0 24px var(--cyan-glow);
+  letter-spacing:.08em
+}
+.hd-sub{
+  font-family:'Exo 2',sans-serif;
+  font-size:clamp(.7rem,1.1vw,.85rem);
+  color:var(--muted);letter-spacing:.05em;margin-top:2px
+}
+
+.hd-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.live-clock{
+  font-family:'Orbitron',monospace;
+  font-size:clamp(.75rem,1.3vw,1rem);
+  color:var(--cyan);letter-spacing:.1em;
+  text-shadow:0 0 10px var(--cyan-glow)
+}
+.hd-badge{
+  display:flex;align-items:center;gap:6px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;padding:5px 12px;
+  font-family:'Orbitron',monospace;font-size:.6rem;
+  letter-spacing:.15em;color:var(--muted)
+}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+
+/* ── TWIN PANELS ── */
+.twin{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:900px){.twin{grid-template-columns:1fr}}
+
+/* ── CARD ── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:26px 28px;
+  display:flex;flex-direction:column;gap:18px;
+  position:relative;overflow:hidden;
+  transition:border-color .3s
+}
+.card:hover{border-color:var(--border-lt)}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  border-radius:14px 14px 0 0
+}
+.card-cyan::before{background:linear-gradient(90deg,var(--cyan),transparent)}
+.card-amber::before{background:linear-gradient(90deg,var(--amber),transparent)}
+
+.card-icon{
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;flex-shrink:0
+}
+.card-cyan .card-icon{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2)}
+.card-amber .card-icon{background:rgba(255,170,0,.1);border:1px solid rgba(255,170,0,.2)}
+
+.card-header{display:flex;align-items:center;gap:12px}
+.card-title-block{display:flex;flex-direction:column;gap:2px}
+.card-title{
+  font-family:'Orbitron',monospace;font-size:clamp(.72rem,1.1vw,.88rem);
+  font-weight:700;letter-spacing:.15em;text-transform:uppercase
+}
+.card-cyan .card-title{color:var(--cyan)}
+.card-amber .card-title{color:var(--amber)}
+.card-desc{font-size:.7rem;color:var(--muted);font-family:'Exo 2',sans-serif}
+
+/* ── FIELDS ── */
+.field{display:flex;flex-direction:column;gap:6px}
+.lbl{
+  font-family:'Exo 2',sans-serif;font-size:.68rem;
+  font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)
+}
+.input-row{
+  display:flex;align-items:stretch;
+  border:1px solid var(--border);border-radius:8px;overflow:hidden;
+  transition:border-color .2s,box-shadow .2s
+}
+.card-cyan  .input-row:focus-within{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan-glow)}
+.card-amber .input-row:focus-within{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-glow)}
+
+.input-row input{
+  flex:1;border:none;outline:none;
+  background:transparent;
+  font-family:'Orbitron',monospace;font-size:.9rem;
+  color:var(--text);padding:11px 14px
+}
+.input-row input[type=date]{font-family:'Exo 2',sans-serif;font-size:.9rem;color-scheme:dark}
+.input-row input::placeholder{color:var(--dim);font-size:.82rem}
+.input-unit{
+  padding:0 13px;font-family:'Exo 2',sans-serif;font-size:.72rem;
+  color:var(--muted);background:rgba(255,255,255,.02);
+  border-left:1px solid var(--border);
+  display:flex;align-items:center;white-space:nowrap
+}
+
+/* ── SLIDER ── */
+.slider-row{display:flex;align-items:center;gap:10px;margin-top:2px}
+.slider-row input[type=range]{
+  flex:1;-webkit-appearance:none;height:3px;
+  border-radius:3px;background:var(--border);outline:none;cursor:pointer
+}
+.card-cyan  .slider-row input[type=range]{accent-color:var(--cyan)}
+.card-amber .slider-row input[type=range]{accent-color:var(--amber)}
+.slider-row input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:14px;height:14px;
+  border-radius:50%;cursor:pointer
+}
+.card-cyan  .slider-row input[type=range]::-webkit-slider-thumb{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.card-amber .slider-row input[type=range]::-webkit-slider-thumb{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.sl-val{font-family:'Orbitron',monospace;font-size:.7rem;min-width:38px;text-align:right}
+.card-cyan  .sl-val{color:var(--cyan)}
+.card-amber .sl-val{color:var(--amber)}
+
+/* ── DIVIDER ── */
+.divider{border:none;border-top:1px dashed var(--border);margin:0}
+
+/* ── BUTTON ── */
+.btn{
+  padding:13px;border:none;border-radius:9px;cursor:pointer;
+  font-family:'Orbitron',monospace;font-size:.78rem;
+  font-weight:700;letter-spacing:.15em;text-transform:uppercase;
+  transition:transform .15s,box-shadow .2s
+}
+.btn:active{transform:scale(.97)}
+.btn-cyan{
+  background:linear-gradient(135deg,#003d55,#006688);
+  color:var(--cyan);box-shadow:0 0 18px rgba(0,212,255,.2)
+}
+.btn-cyan:hover{box-shadow:0 0 28px rgba(0,212,255,.45)}
+.btn-amber{
+  background:linear-gradient(135deg,#3d2800,#664400);
+  color:var(--amber);box-shadow:0 0 18px rgba(255,170,0,.2)
+}
+.btn-amber:hover{box-shadow:0 0 28px rgba(255,170,0,.45)}
+
+/* ── RESULT BOX ── */
+.result-box{
+  border-radius:10px;padding:16px 18px;
+  display:flex;flex-direction:column;gap:4px;
+  min-height:80px;justify-content:center;
+  transition:all .4s ease
+}
+.result-idle{
+  background:rgba(255,255,255,.02);
+  border:1px dashed var(--border)
+}
+.result-cyan{
+  background:linear-gradient(135deg,rgba(0,212,255,.07),rgba(0,212,255,.02));
+  border:1px solid rgba(0,212,255,.35);
+  box-shadow:0 0 20px rgba(0,212,255,.08)
+}
+.result-amber{
+  background:linear-gradient(135deg,rgba(255,170,0,.07),rgba(255,170,0,.02));
+  border:1px solid rgba(255,170,0,.35);
+  box-shadow:0 0 20px rgba(255,170,0,.08)
+}
+.result-warn{
+  background:linear-gradient(135deg,rgba(255,68,102,.07),rgba(255,68,102,.02));
+  border:1px solid rgba(255,68,102,.35)
+}
+
+.res-label{
+  font-family:'Exo 2',sans-serif;font-size:.62rem;
+  font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)
+}
+.res-value{
+  font-family:'Orbitron',monospace;
+  font-size:clamp(1.4rem,3vw,2.2rem);
+  font-weight:700;line-height:1;transition:color .3s
+}
+.res-value.v-cyan{color:var(--cyan);text-shadow:0 0 16px var(--cyan)}
+.res-value.v-amber{color:var(--amber);text-shadow:0 0 16px var(--amber)}
+.res-value.v-idle{color:var(--dim)}
+.res-value.v-red{color:var(--red);text-shadow:0 0 16px var(--red)}
+.res-sub{
+  font-family:'Exo 2',sans-serif;font-size:.68rem;
+  color:var(--muted);margin-top:2px
+}
+
+/* ── PROGRESS TIMELINE ── */
+.timeline-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:22px 26px;
+  display:flex;flex-direction:column;gap:14px
+}
+.tl-header{
+  font-family:'Orbitron',monospace;font-size:.78rem;
+  font-weight:600;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--cyan)
+}
+
+.tl-bar-wrap{
+  display:flex;flex-direction:column;gap:6px
+}
+.tl-bar-track{
+  height:10px;border-radius:5px;background:var(--surface2);
+  border:1px solid var(--border);overflow:hidden;position:relative
+}
+.tl-bar-fill{
+  height:100%;border-radius:5px;
+  background:linear-gradient(90deg,var(--cyan-dk),var(--cyan));
+  transition:width .7s cubic-bezier(.4,0,.2,1);
+  position:relative;overflow:hidden
+}
+.tl-bar-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);
+  animation:shimmer 2s ease-in-out infinite
+}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}
+
+.tl-labels{display:flex;justify-content:space-between;align-items:center}
+.tl-label-text{font-family:'Exo 2',sans-serif;font-size:.65rem;color:var(--muted)}
+.tl-pct{font-family:'Orbitron',monospace;font-size:.72rem;color:var(--cyan)}
+
+.tl-milestones{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:4px
+}
+@media(max-width:600px){.tl-milestones{grid-template-columns:repeat(2,1fr)}}
+
+.ms{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:10px 12px;
+  display:flex;flex-direction:column;gap:3px;
+  transition:border-color .2s
+}
+.ms.active{border-color:rgba(0,212,255,.4);box-shadow:0 0 10px rgba(0,212,255,.08)}
+.ms-lbl{font-family:'Exo 2',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ms-val{font-family:'Orbitron',monospace;font-size:.82rem;color:var(--text)}
+.ms-date{font-family:'Exo 2',sans-serif;font-size:.62rem;color:var(--muted)}
+
+/* ── INFO PANEL ── */
+.info-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px
+}
+@media(max-width:700px){.info-strip{grid-template-columns:repeat(2,1fr)}}
+
+.info-cell{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:10px;padding:12px 14px;
+  display:flex;flex-direction:column;gap:3px
+}
+.ic-lbl{font-family:'Exo 2',sans-serif;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ic-val{font-family:'Orbitron',monospace;font-size:.88rem;color:var(--text)}
+
+/* ── ERROR ── */
+.err-msg{
+  font-family:'Exo 2',sans-serif;font-size:.72rem;
+  color:var(--red);display:none;margin-top:2px
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="hd-left">
+      <div class="hd-tag">Semiconductor · Wafer Fab Management</div>
+      <div class="hd-title">FAB SCHEDULE CALCULATOR</div>
+      <div class="hd-sub">FAB IN/OUT 날짜 계산 &nbsp;·&nbsp; DPML 역산 &nbsp;·&nbsp; Layer 진행 추적</div>
+    </div>
+    <div class="hd-right">
+      <div class="live-clock" id="clock">--:--:--</div>
+      <div class="hd-badge">
+        <div class="pulse"></div>
+        SYSTEM ONLINE
+      </div>
+    </div>
+  </header>
+
+  <!-- ── TWIN CALC PANELS ── -->
+  <div class="twin">
+
+    <!-- PANEL A: FAB IN + Layers + DPML → FAB OUT -->
+    <div class="card card-cyan">
+      <div class="card-header">
+        <div class="card-icon">🏭</div>
+        <div class="card-title-block">
+          <div class="card-title">FAB OUT 날짜 계산</div>
+          <div class="card-desc">FAB IN + Layer 수 + DPML → FAB OUT 날짜</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">FAB IN 날짜</div>
+        <div class="input-row">
+          <input type="date" id="aFabIn"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">총 Layer 수</div>
+        <div class="input-row">
+          <input type="number" id="aLayers" min="1" max="1000" step="1" placeholder="예: 40"/>
+          <div class="input-unit">layers</div>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="aLayersSl" min="1" max="200" step="1" value="40"/>
+          <span class="sl-val" id="aLayersSlVal">40</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">DPML (Days Per Mask Layer)</div>
+        <div class="input-row">
+          <input type="number" id="aDpml" min="0.1" max="30" step="0.1" placeholder="예: 2.5"/>
+          <div class="input-unit">days/layer</div>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="aDpmlSl" min="0.1" max="20" step="0.1" value="2.5"/>
+          <span class="sl-val" id="aDpmlSlVal">2.5</span>
+        </div>
+      </div>
+
+      <div id="aErr" class="err-msg">⚠ 모든 값을 올바르게 입력하세요.</div>
+
+      <button class="btn btn-cyan" onclick="calcFabOut()">CALCULATE FAB OUT DATE ▶</button>
+
+      <div class="result-box result-idle" id="aResultBox">
+        <div class="res-label">FAB OUT 예정일</div>
+        <div class="res-value v-idle" id="aResultVal">—</div>
+        <div class="res-sub" id="aResultSub">입력 후 계산하세요</div>
+      </div>
+
+      <!-- info strip -->
+      <div class="info-strip" id="aInfo" style="display:none">
+        <div class="info-cell">
+          <div class="ic-lbl">총 소요일</div>
+          <div class="ic-val" id="aInfoDays">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="ic-lbl">소요 주수</div>
+          <div class="ic-val" id="aInfoWeeks">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="ic-lbl">FAB IN 요일</div>
+          <div class="ic-val" id="aInfoInDay">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="ic-lbl">FAB OUT 요일</div>
+          <div class="ic-val" id="aInfoOutDay">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL B: Remaining Layers + Target FAB OUT → Required DPML -->
+    <div class="card card-amber">
+      <div class="card-header">
+        <div class="card-icon">⚙️</div>
+        <div class="card-title-block">
+          <div class="card-title">DPML 역산</div>
+          <div class="card-desc">남은 Layer + 목표 FAB OUT → 필요 DPML</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">현재 날짜 (기준일)</div>
+        <div class="input-row">
+          <input type="date" id="bToday"/>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">남은 Layer 수</div>
+        <div class="input-row">
+          <input type="number" id="bLayers" min="1" max="1000" step="1" placeholder="예: 20"/>
+          <div class="input-unit">layers</div>
+        </div>
+        <div class="slider-row">
+          <input type="range" id="bLayersSl" min="1" max="200" step="1" value="20"/>
+          <span class="sl-val" id="bLayersSlVal">20</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">목표 FAB OUT 날짜</div>
+        <div class="input-row">
+          <input type="date" id="bFabOut"/>
+        </div>
+      </div>
+
+      <div id="bErr" class="err-msg">⚠ 모든 값을 올바르게 입력하세요.</div>
+
+      <button class="btn btn-amber" onclick="calcDpml()">CALCULATE REQUIRED DPML ▶</button>
+
+      <div class="result-box result-idle" id="bResultBox">
+        <div class="res-label">필요 DPML</div>
+        <div class="res-value v-idle" id="bResultVal">—</div>
+        <div class="res-sub" id="bResultSub">입력 후 계산하세요</div>
+      </div>
+
+      <!-- info strip -->
+      <div class="info-strip" id="bInfo" style="display:none">
+        <div class="info-cell">
+          <div class="ic-lbl">가용 일수</div>
+          <div class="ic-val" id="bInfoDays">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="ic-lbl">가용 주수</div>
+          <div class="ic-val" id="bInfoWeeks">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="ic-lbl">납기 마감</div>
+          <div class="ic-val" id="bInfoOut">—</div>
+        </div>
+        <div class="info-cell">
+          <div class="ic-lbl">진행 속도</div>
+          <div class="ic-val" id="bInfoGrade">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PROGRESS TIMELINE ── -->
+  <div class="timeline-card" id="timelineCard" style="display:none">
+    <div class="tl-header">⬡ FAB 진행 타임라인</div>
+
+    <div class="tl-bar-wrap">
+      <div class="tl-bar-track">
+        <div class="tl-bar-fill" id="tlFill" style="width:0%"></div>
+      </div>
+      <div class="tl-labels">
+        <span class="tl-label-text" id="tlStart">FAB IN</span>
+        <span class="tl-pct" id="tlPct">0%</span>
+        <span class="tl-label-text" id="tlEnd">FAB OUT</span>
+      </div>
+    </div>
+
+    <div class="tl-milestones" id="tlMilestones">
+      <!-- filled by JS -->
+    </div>
+  </div>
+
+  <!-- ── FORMULA REFERENCE ── -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px" id="formulaRow">
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),transparent)"></div>
+      <div style="font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)">📐 FAB OUT 계산</div>
+      <div style="font-family:'Orbitron',monospace;font-size:.82rem;background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.15);border-radius:7px;padding:12px;line-height:1.9;color:var(--text)">
+        <span style="color:var(--cyan)">FAB OUT</span> =<br/>
+        FAB IN + (<span style="color:#aaf">Layers</span> × <span style="color:var(--amber)">DPML</span>)
+      </div>
+      <div style="font-size:.68rem;color:var(--muted);font-family:'Exo 2',sans-serif;line-height:1.6">
+        <span style="color:var(--text);font-weight:600">DPML</span> : Days Per Mask Layer<br/>
+        총 소요일 = Layer 수 × DPML
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--amber),transparent)"></div>
+      <div style="font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)">⚙ DPML 역산</div>
+      <div style="font-family:'Orbitron',monospace;font-size:.82rem;background:rgba(255,170,0,.05);border:1px solid rgba(255,170,0,.15);border-radius:7px;padding:12px;line-height:1.9;color:var(--text)">
+        <span style="color:var(--amber)">DPML</span> =<br/>
+        (FAB OUT − Today) ÷ <span style="color:#aaf">Layers</span>
+      </div>
+      <div style="font-size:.68rem;color:var(--muted);font-family:'Exo 2',sans-serif;line-height:1.6">
+        가용 일수를 남은 Layer로 나눠<br/>
+        필요한 최대 DPML을 역산합니다.
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--green),transparent)"></div>
+      <div style="font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--green)">📊 DPML 등급 기준</div>
+      <div style="font-family:'Orbitron',monospace;font-size:.78rem;background:rgba(0,255,136,.04);border:1px solid rgba(0,255,136,.15);border-radius:7px;padding:12px;line-height:1.9">
+        <span style="color:var(--green)">Aggressive</span> : &lt; 2.0<br/>
+        <span style="color:var(--cyan)">Normal</span> &nbsp;&nbsp;&nbsp;: 2.0 ~ 3.5<br/>
+        <span style="color:var(--amber)">Relaxed</span> &nbsp;&nbsp;: 3.5 ~ 5.0<br/>
+        <span style="color:var(--red)">Critical</span> &nbsp;&nbsp;: &gt; 5.0
+      </div>
+      <div style="font-size:.68rem;color:var(--muted);font-family:'Exo 2',sans-serif;line-height:1.6">
+        공정 난이도·설비 가동률에 따라<br/>실제 DPML은 달라질 수 있습니다.
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+/* ────────────────────────────────
+   UTILITIES
+──────────────────────────────── */
+const DAYS = ['일','월','화','수','목','금','토'];
+const DAYS_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function today(){
+  const d=new Date();
+  return d.toISOString().slice(0,10);
+}
+
+function addDays(dateStr, days){
+  const d=new Date(dateStr);
+  d.setDate(d.getDate()+Math.round(days));
+  return d;
+}
+
+function diffDays(d1Str, d2Str){
+  const a=new Date(d1Str), b=new Date(d2Str);
+  return Math.round((b-a)/(1000*60*60*24));
+}
+
+function fmtDate(d){
+  if(!(d instanceof Date)) d=new Date(d);
+  return d.toLocaleDateString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit'})
+         .replace(/\. /g,'-').replace('.','');
+}
+
+function fmtDateOrbitron(d){
+  if(!(d instanceof Date)) d=new Date(d);
+  const y=d.getFullYear();
+  const m=String(d.getMonth()+1).padStart(2,'0');
+  const dd=String(d.getDate()).padStart(2,'0');
+  return `${y}.${m}.${dd}`;
+}
+
+function dpmlGrade(v){
+  if(v<2.0)  return{label:'Aggressive',color:'var(--green)'};
+  if(v<3.5)  return{label:'Normal',   color:'var(--cyan)'};
+  if(v<5.0)  return{label:'Relaxed',  color:'var(--amber)'};
+  return             {label:'Critical', color:'var(--red)'};
+}
+
+/* ────────────────────────────────
+   LIVE CLOCK
+──────────────────────────────── */
+function updateClock(){
+  const now=new Date();
+  const h=String(now.getHours()).padStart(2,'0');
+  const m=String(now.getMinutes()).padStart(2,'0');
+  const s=String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent=`${h}:${m}:${s}`;
+}
+setInterval(updateClock,1000);
+updateClock();
+
+/* ────────────────────────────────
+   SLIDER ↔ INPUT SYNC
+──────────────────────────────── */
+function bindSl(inputId, slId, valId, fmt){
+  const inp=document.getElementById(inputId);
+  const sl =document.getElementById(slId);
+  const lbl=document.getElementById(valId);
+  inp.addEventListener('input',()=>{
+    const v=parseFloat(inp.value)||0;
+    sl.value=Math.min(Math.max(v,+sl.min),+sl.max);
+    lbl.textContent=fmt(v);
+  });
+  sl.addEventListener('input',()=>{
+    inp.value=sl.value;
+    lbl.textContent=fmt(+sl.value);
+  });
+  inp.value=sl.value;
+  lbl.textContent=fmt(+sl.value);
+}
+
+bindSl('aLayers','aLayersSl','aLayersSlVal', v=>Math.round(v));
+bindSl('aDpml',  'aDpmlSl',  'aDpmlSlVal',  v=>v.toFixed(1));
+bindSl('bLayers','bLayersSl','bLayersSlVal', v=>Math.round(v));
+
+/* ────────────────────────────────
+   DEFAULT DATES
+──────────────────────────────── */
+(function initDates(){
+  const t=today();
+  document.getElementById('aFabIn').value=t;
+  document.getElementById('bToday').value=t;
+
+  // default FAB OUT = today + 100 days
+  const out=addDays(t,100);
+  document.getElementById('bFabOut').value=out.toISOString().slice(0,10);
+})();
+
+/* ────────────────────────────────
+   CALC A : FAB IN + Layers + DPML → FAB OUT
+──────────────────────────────── */
+function calcFabOut(){
+  const fabIn  = document.getElementById('aFabIn').value;
+  const layers = parseFloat(document.getElementById('aLayers').value);
+  const dpml   = parseFloat(document.getElementById('aDpml').value);
+  const err    = document.getElementById('aErr');
+
+  if(!fabIn || isNaN(layers)||layers<=0 || isNaN(dpml)||dpml<=0){
+    err.style.display='block'; return;
+  }
+  err.style.display='none';
+
+  const totalDays = layers * dpml;
+  const fabOutDate = addDays(fabIn, totalDays);
+  const fabOutStr  = fmtDateOrbitron(fabOutDate);
+
+  // result
+  const box=document.getElementById('aResultBox');
+  box.className='result-box result-cyan';
+  const val=document.getElementById('aResultVal');
+  val.className='res-value v-cyan';
+  val.textContent=fabOutStr;
+  document.getElementById('aResultSub').textContent=
+    `${fmtDate(fabIn)} + ${layers}L × ${dpml}d = ${Math.round(totalDays)}일 후`;
+
+  // info strip
+  const inDate=new Date(fabIn);
+  document.getElementById('aInfoDays').textContent  = Math.round(totalDays)+'일';
+  document.getElementById('aInfoWeeks').textContent = (totalDays/7).toFixed(1)+'주';
+  document.getElementById('aInfoInDay').textContent = DAYS[inDate.getDay()]+'요일';
+  document.getElementById('aInfoOutDay').textContent= DAYS[fabOutDate.getDay()]+'요일';
+  document.getElementById('aInfo').style.display='grid';
+
+  // update timeline
+  buildTimeline(fabIn, fabOutDate.toISOString().slice(0,10), layers, dpml);
+}
+
+/* ────────────────────────────────
+   CALC B : Today + Remaining Layers + Target FAB OUT → DPML
+──────────────────────────────── */
+function calcDpml(){
+  const todayVal = document.getElementById('bToday').value;
+  const layers   = parseFloat(document.getElementById('bLayers').value);
+  const fabOut   = document.getElementById('bFabOut').value;
+  const err      = document.getElementById('bErr');
+
+  if(!todayVal || isNaN(layers)||layers<=0 || !fabOut){
+    err.style.display='block'; return;
+  }
+
+  const days = diffDays(todayVal, fabOut);
+
+  if(days<=0){
+    err.style.display='block';
+    err.textContent='⚠ FAB OUT 날짜는 기준일보다 이후여야 합니다.';
+    return;
+  }
+  err.style.display='none';
+  err.textContent='⚠ 모든 값을 올바르게 입력하세요.';
+
+  const dpml   = days / layers;
+  const gr     = dpmlGrade(dpml);
+  const outDate= new Date(fabOut);
+
+  // result
+  const box=document.getElementById('bResultBox');
+  const isCritical=(dpml>5);
+  box.className='result-box '+(isCritical?'result-warn':'result-amber');
+  const val=document.getElementById('bResultVal');
+  val.className='res-value '+(isCritical?'v-red':'v-amber');
+  val.textContent=dpml.toFixed(2)+' d/L';
+  document.getElementById('bResultSub').textContent=
+    `${days}일 ÷ ${layers}L = ${dpml.toFixed(3)} days/layer · ${gr.label}`;
+
+  // info strip
+  document.getElementById('bInfoDays').textContent  = days+'일';
+  document.getElementById('bInfoWeeks').textContent = (days/7).toFixed(1)+'주';
+  document.getElementById('bInfoOut').textContent   = fmtDateOrbitron(outDate);
+  document.getElementById('bInfoGrade').textContent = gr.label;
+  document.getElementById('bInfoGrade').style.color = gr.color;
+  document.getElementById('bInfo').style.display='grid';
+}
+
+/* ────────────────────────────────
+   TIMELINE
+──────────────────────────────── */
+function buildTimeline(fabInStr, fabOutStr, layers, dpml){
+  const totalDays = layers * dpml;
+  const now       = new Date();
+  const fabIn     = new Date(fabInStr);
+  const fabOut    = new Date(fabOutStr);
+
+  const elapsed   = Math.max(0, (now - fabIn)/(1000*60*60*24));
+  const pct       = Math.min(100, (elapsed/totalDays)*100);
+
+  document.getElementById('tlFill').style.width = pct.toFixed(1)+'%';
+  document.getElementById('tlPct').textContent  = pct.toFixed(1)+'%';
+  document.getElementById('tlStart').textContent= fmtDateOrbitron(fabIn);
+  document.getElementById('tlEnd').textContent  = fmtDateOrbitron(fabOut);
+
+  // milestones: 25%, 50%, 75%, 100%
+  const marks=[25,50,75,100];
+  const html=marks.map(p=>{
+    const mDays = (p/100)*totalDays;
+    const mDate = addDays(fabInStr, mDays);
+    const isPast= elapsed >= mDays;
+    const layerAt= Math.round((p/100)*layers);
+    return `<div class="ms ${isPast?'active':''}">
+      <div class="ms-lbl">${p}% (L${layerAt})</div>
+      <div class="ms-val" style="color:${isPast?'var(--cyan)':'var(--dim)'}">${fmtDateOrbitron(mDate)}</div>
+      <div class="ms-date">${DAYS[mDate.getDay()]}요일</div>
+    </div>`;
+  }).join('');
+  document.getElementById('tlMilestones').innerHTML=html;
+  document.getElementById('timelineCard').style.display='flex';
+}
+
+/* ────────────────────────────────
+   ENTER KEY
+──────────────────────────────── */
+['aFabIn','aLayers','aDpml'].forEach(id=>
+  document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')calcFabOut();})
+);
+['bToday','bLayers','bFabOut'].forEach(id=>
+  document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')calcDpml();})
+);
+</script>
+</body>
+</html>
